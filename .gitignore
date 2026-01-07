@@ -9,6 +9,7 @@ ENV/
 .env
 .env.local
 .env.*.local
+# NOTE: .env.example IS tracked for template reference
 
 # Python
 __pycache__/

@@ -68,18 +68,20 @@ pip install -r requirements-dev.txt
 1. Create a `.env` file in the project root:
 ```bash
 # Linux/macOS
-touch .env
+cp .env.example .env
 
-# Windows
-type nul > .env
+# Windows PowerShell
+Copy-Item .env.example .env
 ```
 
-2. Add your Google API Key:
+2. Edit `.env` and add your Google API Key:
 ```env
-GOOGLE_API_KEY=your_api_key_here_xxx
+GOOGLE_API_KEY=your_actual_api_key_here
 ```
 
-3. **NEVER commit `.env` to GitHub!**
+3. **Template Available**: Use `.env.example` as a reference for required variables
+
+4. **NEVER commit `.env` to GitHub!**
    - ✅ The `.gitignore` file already excludes `.env` (checked automatically)
    - ✅ Your API key is safe from public exposure
    - ✅ Each developer should have their own `.env` file locally
@@ -89,6 +91,12 @@ GOOGLE_API_KEY=your_api_key_here_xxx
 - Click "Create API Key"
 - Copy and paste it into your `.env` file
 - Free tier includes generous usage limits
+
+**Verify Setup:**
+```bash
+# Check .env exists and is ignored
+git status  # .env should NOT appear in output
+```
 
 ---
 
