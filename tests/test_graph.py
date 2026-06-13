@@ -3,77 +3,147 @@ Unit tests for the graph module.
 Tests the LangGraph workflow and agent initialization.
 """
 
+import sys
 from unittest.mock import MagicMock, patch
 
+import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from src.graph import AgentState, agent_node, create_graph, should_continue
+from src.graph import AgentState, agent_node, create_graph, get_llm, should_continue
+
+
+class TestGetLLM:
+    def test_get_llm_default_from_env_unset(self, monkeypatch):
+        monkeypatch.delenv("LLM_PROVIDER", raising=False)
+        monkeypatch.delenv("LLM_MODEL", raising=False)
+
+        fake_module = MagicMock()
+
+        class FakeChatGoogleGenerativeAI:
+            def __init__(self, model, temperature, convert_system_message_to_human):
+                self.model = model
+                self.temperature = temperature
+                self.convert_system_message_to_human = convert_system_message_to_human
+
+        fake_module.ChatGoogleGenerativeAI = FakeChatGoogleGenerativeAI
+
+        with patch.dict(sys.modules, {"langchain_google_genai": fake_module}):
+            llm = get_llm()
+
+        assert isinstance(llm, FakeChatGoogleGenerativeAI)
+        assert llm.model == "gemini-2.5-flash"
+
+    def test_get_llm_explicit_google_model(self):
+        fake_module = MagicMock()
+
+        class FakeChatGoogleGenerativeAI:
+            def __init__(self, model, temperature, convert_system_message_to_human):
+                self.model = model
+                self.temperature = temperature
+                self.convert_system_message_to_human = convert_system_message_to_human
+
+        fake_module.ChatGoogleGenerativeAI = FakeChatGoogleGenerativeAI
+
+        with patch.dict(sys.modules, {"langchain_google_genai": fake_module}):
+            llm = get_llm("google", "gemini-2.5-flash")
+
+        assert isinstance(llm, FakeChatGoogleGenerativeAI)
+        assert llm.model == "gemini-2.5-flash"
+
+    def test_get_llm_unknown_provider_raises(self):
+        with pytest.raises(ValueError):
+            get_llm("unknown", "whatever")
 
 
 class TestCreateGraph:
     """Test cases for graph creation."""
 
-    @patch("src.graph.ChatGoogleGenerativeAI")
     @patch("src.graph.load_dotenv")
-    def test_create_graph_returns_graph(self, mock_load_dotenv, mock_llm):
+    def test_create_graph_returns_graph(self, mock_load_dotenv):
         """Test that create_graph returns a valid graph object."""
-        graph = create_graph()
+        fake_module = MagicMock()
+
+        class FakeChatGoogleGenerativeAI:
+            def __init__(self, model, temperature, convert_system_message_to_human):
+                self.model = model
+
+            def bind_tools(self, tools):
+                bound = MagicMock()
+                bound.invoke = MagicMock()
+                return bound
+
+        fake_module.ChatGoogleGenerativeAI = FakeChatGoogleGenerativeAI
+
+        with patch.dict(sys.modules, {"langchain_google_genai": fake_module}):
+            graph = create_graph()
+
         assert graph is not None
         assert hasattr(graph, "invoke")
         assert callable(graph.invoke)
 
-    @patch("src.graph.ChatGoogleGenerativeAI")
     @patch("src.graph.load_dotenv")
-    def test_create_graph_has_memory(self, mock_load_dotenv, mock_llm):
+    def test_create_graph_has_memory(self, mock_load_dotenv):
         """Test that the graph has memory persistence."""
-        graph = create_graph()
+        fake_module = MagicMock()
+
+        class FakeChatGoogleGenerativeAI:
+            def __init__(self, model, temperature, convert_system_message_to_human):
+                self.model = model
+
+            def bind_tools(self, tools):
+                bound = MagicMock()
+                bound.invoke = MagicMock()
+                return bound
+
+        fake_module.ChatGoogleGenerativeAI = FakeChatGoogleGenerativeAI
+
+        with patch.dict(sys.modules, {"langchain_google_genai": fake_module}):
+            graph = create_graph()
+
         assert hasattr(graph, "get_state")
 
 
 class TestAgentNode:
     """Test cases for the agent node."""
 
-    @patch("src.graph.llm_with_tools")
     @patch("src.graph.SYSTEM_PROMPT", "Test system prompt")
-    def test_agent_node_with_system_message(self, mock_llm_with_tools, agent_state):
+    def test_agent_node_with_system_message(self, agent_state):
         """Test agent node when system message is already present."""
+        mock_llm_with_tools = MagicMock()
         mock_response = MagicMock()
         mock_response.tool_calls = []
         mock_llm_with_tools.invoke.return_value = mock_response
 
-        result = agent_node(agent_state)
+        result = agent_node(agent_state, mock_llm_with_tools)
 
         assert "messages" in result
         assert len(result["messages"]) == 1
         mock_llm_with_tools.invoke.assert_called_once()
 
-    @patch("src.graph.llm_with_tools")
     @patch("src.graph.SYSTEM_PROMPT", "Test system prompt")
-    def test_agent_node_adds_system_message(self, mock_llm_with_tools):
+    def test_agent_node_adds_system_message(self):
         """Test that agent node adds system message if missing."""
-        state: AgentState = {
-            "messages": [HumanMessage(content="Hello")]
-        }
+        state: AgentState = {"messages": [HumanMessage(content="Hello")]}
 
+        mock_llm_with_tools = MagicMock()
         mock_response = MagicMock()
         mock_response.tool_calls = []
         mock_llm_with_tools.invoke.return_value = mock_response
 
-        agent_node(state)
+        agent_node(state, mock_llm_with_tools)
 
-        # Check that invoke was called with messages including SystemMessage
         call_args = mock_llm_with_tools.invoke.call_args
         messages = call_args[0][0]
         assert isinstance(messages[0], SystemMessage)
 
-    @patch("src.graph.llm_with_tools")
-    def test_agent_node_returns_message_list(self, mock_llm_with_tools, agent_state):
+    def test_agent_node_returns_message_list(self, agent_state):
         """Test that agent node returns a message in the response."""
+        mock_llm_with_tools = MagicMock()
         mock_response = MagicMock()
         mock_response.tool_calls = []
         mock_llm_with_tools.invoke.return_value = mock_response
 
-        result = agent_node(agent_state)
+        result = agent_node(agent_state, mock_llm_with_tools)
 
         assert "messages" in result
         assert isinstance(result["messages"], list)
