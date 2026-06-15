@@ -59,11 +59,15 @@ def manage_reading_list(action: str, book_title: str = ""):
     """
     Manages the user's reading list.
     Args:
-        action: 'add', 'remove', or 'list'.
+        action: 'add', 'remove', or 'list' (case-insensitive).
         book_title: The name of the book (required for add/remove).
     """
 
     file_path = "my_reading_list.json"
+
+    # Normalise inputs
+    action = action.lower()
+    book_title = book_title.strip()
 
     if not os.path.exists(file_path):
         with open(file_path, "w", encoding="utf-8") as f:
