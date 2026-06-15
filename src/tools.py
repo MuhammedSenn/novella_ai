@@ -5,6 +5,9 @@ import urllib.parse
 import requests
 from langchain_core.tools import tool
 
+# Module-level path so tests can monkeypatch it via src.tools.file_path
+file_path = "my_reading_list.json"
+
 
 @tool
 def check_book_database(query: str):
@@ -38,18 +41,18 @@ def check_book_database(query: str):
                 shop_url_amazon = f"https://www.amazon.com.tr/s?k={search_query}"
                 shop_url_kitapyurdu = f"https://www.kitapyurdu.com/index.php?route=product/search&filter_name={search_query}"
 
-                results.append = {
+                results.append({
                     "title": title,
                     "authors": author,
                     "year": year,
                     "shop_url_amazon": shop_url_amazon,
                     "shop_url_kitapyurdu": shop_url_kitapyurdu,
                     "key": doc.get("key"),
-                }
+                })
 
-                return json.dumps(results, ensure_ascii=False)
-            else:
-                return "No results found."
+            return json.dumps(results, ensure_ascii=False)
+        else:
+            return "No results found."
     except Exception as e:
         return f"An error occurred while searching the book database: {str(e)}"
 
@@ -63,8 +66,11 @@ def manage_reading_list(action: str, book_title: str = ""):
         book_title: The name of the book (required for add/remove).
     """
 
-    file_path = "my_reading_list.json"
+    # Normalize inputs: case-insensitive action, stripped book title
+    action = action.lower()
+    book_title = book_title.strip()
 
+    # Use module-level file_path (allows tests to monkeypatch it)
     if not os.path.exists(file_path):
         with open(file_path, "w", encoding="utf-8") as f:
             json.dump([], f)
