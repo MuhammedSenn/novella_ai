@@ -132,6 +132,117 @@ class TestManageReadingList:
         assert manage_reading_list.description is not None
 
 
+class TestManageReadingListInputValidation:
+    """Tests for whitespace stripping and case-insensitive action matching."""
+
+    # ------------------------------------------------------------------ #
+    # Whitespace stripping                                                 #
+    # ------------------------------------------------------------------ #
+
+    def test_add_strips_leading_whitespace(self, temp_reading_list):
+        """Leading whitespace in book_title is stripped before add."""
+        result = manage_reading_list.invoke(
+            {"action": "add", "book_title": "   The Hobbit"}
+        )
+        assert "The Hobbit" in result
+        # Confirm the title was stored without the leading spaces
+        list_result = manage_reading_list.invoke({"action": "list"})
+        assert "The Hobbit" in list_result
+        assert "   The Hobbit" not in list_result
+
+    def test_add_strips_trailing_whitespace(self, temp_reading_list):
+        """Trailing whitespace in book_title is stripped before add."""
+        result = manage_reading_list.invoke(
+            {"action": "add", "book_title": "The Hobbit   "}
+        )
+        assert "The Hobbit" in result
+        list_result = manage_reading_list.invoke({"action": "list"})
+        assert "The Hobbit" in list_result
+        assert "The Hobbit   " not in list_result
+
+    def test_add_strips_surrounding_whitespace(self, temp_reading_list):
+        """Both leading and trailing whitespace are stripped before add."""
+        result = manage_reading_list.invoke(
+            {"action": "add", "book_title": "  Dune  "}
+        )
+        assert "Dune" in result
+
+    def test_remove_strips_whitespace(self, temp_reading_list):
+        """Whitespace in book_title is stripped before remove."""
+        # temp_reading_list already contains "The Great Gatsby"
+        result = manage_reading_list.invoke(
+            {"action": "remove", "book_title": "  The Great Gatsby  "}
+        )
+        assert "removed" in result.lower()
+
+    def test_whitespace_only_title_treated_as_empty(self, temp_reading_list):
+        """A title consisting only of spaces is treated as an empty title."""
+        result = manage_reading_list.invoke(
+            {"action": "add", "book_title": "   "}
+        )
+        assert isinstance(result, str)
+        # Should respond with the "no title specified" message, not add anything
+        assert "no book title" in result.lower() or "specified" in result.lower()
+
+    # ------------------------------------------------------------------ #
+    # Case-insensitive action matching                                     #
+    # ------------------------------------------------------------------ #
+
+    def test_action_add_uppercase(self, temp_reading_list):
+        """'ADD' (uppercase) works the same as 'add'."""
+        result = manage_reading_list.invoke(
+            {"action": "ADD", "book_title": "Brave New World"}
+        )
+        assert isinstance(result, str)
+        assert "invalid" not in result.lower()
+        assert "Brave New World" in result
+
+    def test_action_add_mixed_case(self, temp_reading_list):
+        """'Add' (mixed case) works the same as 'add'."""
+        result = manage_reading_list.invoke(
+            {"action": "Add", "book_title": "Fahrenheit 451"}
+        )
+        assert isinstance(result, str)
+        assert "invalid" not in result.lower()
+        assert "Fahrenheit 451" in result
+
+    def test_action_remove_uppercase(self, temp_reading_list):
+        """'REMOVE' (uppercase) works the same as 'remove'."""
+        result = manage_reading_list.invoke(
+            {"action": "REMOVE", "book_title": "The Great Gatsby"}
+        )
+        assert isinstance(result, str)
+        assert "invalid" not in result.lower()
+        assert "removed" in result.lower()
+
+    def test_action_remove_mixed_case(self, temp_reading_list):
+        """'Remove' (mixed case) works the same as 'remove'."""
+        result = manage_reading_list.invoke(
+            {"action": "Remove", "book_title": "1984"}
+        )
+        assert isinstance(result, str)
+        assert "invalid" not in result.lower()
+
+    def test_action_list_uppercase(self, temp_reading_list):
+        """'LIST' (uppercase) works the same as 'list'."""
+        result = manage_reading_list.invoke({"action": "LIST"})
+        assert isinstance(result, str)
+        assert "invalid" not in result.lower()
+
+    def test_action_list_mixed_case(self, temp_reading_list):
+        """'List' (mixed case) works the same as 'list'."""
+        result = manage_reading_list.invoke({"action": "List"})
+        assert isinstance(result, str)
+        assert "invalid" not in result.lower()
+
+    def test_invalid_action_still_rejected(self, temp_reading_list):
+        """An unrecognised action still returns an 'invalid action' message."""
+        result = manage_reading_list.invoke(
+            {"action": "delete", "book_title": "Some Book"}
+        )
+        assert "invalid" in result.lower()
+
+
 class TestToolIntegration:
     """Integration tests for tools."""
 
